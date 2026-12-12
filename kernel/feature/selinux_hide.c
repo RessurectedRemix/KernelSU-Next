@@ -39,7 +39,7 @@
 
 static DEFINE_MUTEX(selinux_hide_mutex);
 static bool ksu_selinux_hide_enabled __read_mostly = false;
-static bool ksu_selinux_hide_running __read_mostly = false;
+bool ksu_selinux_hide_running __read_mostly;
 static bool ksu_selinux_hide_keep_backup __read_mostly = false;
 
 enum sel_inos {
@@ -453,10 +453,10 @@ static int selinux_hide_init_setxattr()
     return 0;
 }
 
-static DEFINE_STATIC_KEY_FALSE(fake_status_initialize_key);
-static struct page *fake_status = NULL;
+DEFINE_STATIC_KEY_FALSE(fake_status_initialize_key);
+struct page *fake_status;
 
-static void initialize_fake_status()
+void initialize_fake_status(void)
 {
     mutex_lock(&selinux_state.status_lock);
     if (fake_status)
