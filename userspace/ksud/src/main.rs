@@ -21,6 +21,12 @@ mod cli_non_android;
 #[cfg(target_os = "android")]
 mod debug;
 mod defs;
+#[cfg(any(target_os = "android", test))]
+mod nomount;
+#[cfg(any(target_os = "android", test))]
+mod nomount_plan;
+#[cfg(any(target_os = "android", test))]
+mod nomount_backend;
 #[cfg(target_os = "android")]
 mod feature;
 mod feature_id;

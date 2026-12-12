@@ -16,6 +16,13 @@ mod android {
     pub const BINARY_DIR: &str = concatcp!(WORKING_DIR, "bin/");
     pub const LIBRARY_DIR: &str = concatcp!(WORKING_DIR, "lib/");
     pub const LOG_DIR: &str = concatcp!(WORKING_DIR, "log/");
+    pub const NOMOUNT_MODE: &str = concatcp!(WORKING_DIR, "nomount_mode");
+    pub const NOMOUNT_OPERATION_LOCK: &str = concatcp!(WORKING_DIR, "nomount_operation.lock");
+    pub const MOUNT_LOG: &str = concatcp!(LOG_DIR, "mount.log");
+    pub const MOUNT_LOG_MAX_BYTES: u64 = 512 * 1024;
+    pub const NOMOUNT_RUNTIME: &str = concatcp!(WORKING_DIR, "nomount_runtime");
+    pub const NOMOUNT_UIDS: &str = concatcp!(WORKING_DIR, "nomount_uids");
+    pub const NOMOUNT_LAST_ACTION: &str = concatcp!(WORKING_DIR, "nomount_last_action");
     pub const SULOGD_LOCK_PATH: &str = concatcp!(WORKING_DIR, "sulogd.lock");
 
     pub const PROFILE_DIR: &str = concatcp!(WORKING_DIR, "profile/");

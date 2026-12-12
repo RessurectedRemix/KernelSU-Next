@@ -143,9 +143,19 @@ pub fn on_post_fs_data() -> Result<()> {
         warn!("load system.prop failed: {e}");
     }
 
-    // execute metamodule mount script
-    if let Err(e) = metamodule::exec_mount_script(module_dir) {
-        warn!("execute metamodule mount failed: {e}");
+    // Choose one owner after all module post-fs-data scripts have run.
+    // Errors never fall through to a second provider with partial rules active.
+    match crate::nomount_backend::selected_owner()? {
+        crate::nomount_backend::Owner::NoMount => {
+            crate::nomount::apply_current_plan()
+                .context("NoMount injection failed; refusing a second mount provider")?;
+        }
+        crate::nomount_backend::Owner::Metamodule => {
+            if let Err(e) = metamodule::exec_mount_script(module_dir) {
+                warn!("execute metamodule mount failed: {e}");
+            }
+        }
+        crate::nomount_backend::Owner::None => {}
     }
 
     run_stage("post-mount", wait);

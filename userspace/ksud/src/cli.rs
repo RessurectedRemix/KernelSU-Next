@@ -10,7 +10,7 @@ use crate::lkm_image::BootPatchV2Args;
 use crate::module::regenerate_preinit;
 use crate::{
     apk_sign, assets, debug, defs, init_event, ksu_uapi, ksucalls, module, module_config, sulog,
-    susfsd, utils, risk,
+    susfsd, utils, risk, nomount,
 };
 
 /// KernelSU Next userspace cli
@@ -23,6 +23,11 @@ struct Args {
 
 #[derive(clap::Subcommand, Debug)]
 enum Commands {
+    /// Manage the kernel NoMount backend
+    Nomount {
+        #[command(subcommand)]
+        command: NomountCmd,
+    },
     /// Manage KernelSU Next modules
     Module {
         #[command(subcommand)]
@@ -457,6 +462,68 @@ enum Profile {
 }
 
 #[derive(clap::Subcommand, Debug)]
+enum NomountCmd {
+    /// Select auto, nomount, or off for the next boot
+    SetMode { mode: String },
+    /// print driver state, rule counts and UID exclusions
+    Status {
+        #[arg(long)]
+        json: bool,
+    },
+    /// build and apply the module rule list
+    Inject {
+        /// report what would be applied without talking to the kernel
+        #[arg(long)]
+        dry_run: bool,
+        #[arg(long)]
+        json: bool,
+        /// with --dry-run, print every rule and skip reason
+        #[arg(long)]
+        verbose: bool,
+    },
+    /// show the rules the kernel currently holds
+    List {
+        #[arg(long)]
+        json: bool,
+    },
+    /// drop every redirection rule; UID exclusions are kept
+    Clear,
+    /// add one module's rules without a reboot
+    HotLoad { id: String },
+    /// remove one module's rules without a reboot
+    HotUnload { id: String },
+    /// manage UID exclusions (apps that see the stock filesystem)
+    Uid {
+        #[command(subcommand)]
+        command: NomountUidCmd,
+    },
+}
+
+#[derive(clap::Subcommand, Debug)]
+enum NomountUidCmd {
+    /// show active and stored UID exclusions
+    List {
+        #[arg(long)]
+        json: bool,
+    },
+    /// replace the stored list; omit UIDs to clear it
+    Set { uids: Vec<u32> },
+    /// add UIDs to the stored list
+    Add {
+        #[arg(required = true)]
+        uids: Vec<u32>,
+    },
+    /// remove UIDs from the stored list
+    Del {
+        #[arg(required = true)]
+        uids: Vec<u32>,
+    },
+    /// whether isolated processes also see the stock filesystem
+    Isolated { state: String },
+}
+
+
+#[derive(clap::Subcommand, Debug)]
 enum Feature {
     /// Get feature value and support status
     Get {
@@ -602,6 +669,51 @@ pub fn run() -> Result<()> {
             Ok(())
         }
 
+        Commands::Nomount { command } => match command {
+            NomountCmd::SetMode { mode } => crate::nomount_backend::set_mode(&mode),
+            NomountCmd::Status { json } => {
+                let status = nomount::Status::collect()?;
+                nomount::log_probe(&status.probe);
+                status.print(json)
+            }
+            NomountCmd::Inject { dry_run, json, verbose } => {
+                nomount::inject(dry_run, json, verbose)
+            }
+            NomountCmd::List { json } => nomount::print_rules(json),
+            NomountCmd::Clear => nomount::clear_rules(),
+            NomountCmd::HotLoad { id } => {
+                let applied = nomount::hot_load(&id)?;
+                println!("rules_applied={applied}");
+                Ok(())
+            }
+            NomountCmd::HotUnload { id } => {
+                let removed = nomount::hot_unload(&id)?;
+                println!("rules_removed={removed}");
+                Ok(())
+            }
+            NomountCmd::Uid { command } => match command {
+                NomountUidCmd::List { json } => nomount::uid_edit(None, &[], json),
+                NomountUidCmd::Set { uids } => {
+                    nomount::uid_edit(Some(nomount::UidEdit::Set), &uids, false)
+                }
+                NomountUidCmd::Add { uids } => {
+                    nomount::uid_edit(Some(nomount::UidEdit::Add), &uids, false)
+                }
+                NomountUidCmd::Del { uids } => {
+                    nomount::uid_edit(Some(nomount::UidEdit::Del), &uids, false)
+                }
+                NomountUidCmd::Isolated { state } => {
+                    let on = match state.as_str() {
+                        "on" | "1" | "true" => true,
+                        "off" | "0" | "false" => false,
+                        other => anyhow::bail!(
+                            "invalid isolated state {other:?}; expected on or off"
+                        ),
+                    };
+                    nomount::uid_edit(Some(nomount::UidEdit::Isolated(on)), &[], false)
+                }
+            },
+        },
         Commands::Module { command } => {
             utils::switch_mnt_ns(1)?;
             match command {
