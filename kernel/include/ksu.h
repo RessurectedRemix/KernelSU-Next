@@ -17,7 +17,7 @@ extern bool ksu_bundled;
 extern struct selinux_policy *backup_sepolicy;
 extern bool ksu_no_custom_rc;
 
-#ifdef CONFIG_ANDROID
+#if defined(CONFIG_ANDROID) || !defined(MODULE)
 #include <linux/security.h>
 #define ksu_security_secctx_to_secid security_secctx_to_secid
 #else

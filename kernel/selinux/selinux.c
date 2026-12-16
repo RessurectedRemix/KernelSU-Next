@@ -7,7 +7,12 @@
 #include "ksu.h"
 #include "infra/symbol_resolver.h"
 
-#ifdef CONFIG_ANDROID
+/*
+ * Built-in code can link to these exported LSM functions directly. Looking
+ * them up through kallsyms may sleep, and is_sid_match() runs in atomic context.
+ * CONFIG_ANDROID no longer exists on recent kernels, so it cannot be the only test.
+ */
+#if defined(CONFIG_ANDROID) || !defined(MODULE)
 #define ksu_security_secid_to_secctx security_secid_to_secctx
 #define ksu_security_release_secctx security_release_secctx
 #else
