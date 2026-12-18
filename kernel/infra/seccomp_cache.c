@@ -22,6 +22,10 @@ struct seccomp_filter {
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
 	bool wait_killable_recv;
 #endif
+#ifdef KSU_SECCOMP_RESTART_BEFORE_RECV
+	/* Android adds this field to struct seccomp_filter; keep the mirror identical */
+	bool restart_before_recv;
+#endif
 	struct action_cache cache;
 	struct seccomp_filter *prev;
 	struct bpf_prog *prog;
