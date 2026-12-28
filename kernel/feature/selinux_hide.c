@@ -38,6 +38,13 @@
 #include "hook/lsm_hook.h"
 #include "util.h"
 
+/* Native SUSFS ports register wrappers around the stock SELinux LSM handlers. */
+#ifdef KSU_SUSFS_SELINUX_LSM_WRAPPERS
+#define KSU_SELINUX_LSM_SYMBOL(name) "handle_selinux_" name
+#else
+#define KSU_SELINUX_LSM_SYMBOL(name) "selinux_" name
+#endif
+
 static DEFINE_MUTEX(selinux_hide_mutex);
 static bool ksu_selinux_hide_enabled __read_mostly = false;
 bool ksu_selinux_hide_running __read_mostly;
@@ -249,7 +256,8 @@ out:
 }
 
 static int my_setprocattr(const char *name, void *value, size_t size);
-struct ksu_lsm_hook selinux_setprocattr_hook = KSU_LSM_HOOK_INIT(setprocattr, "selinux_setprocattr", my_setprocattr, 0);
+struct ksu_lsm_hook selinux_setprocattr_hook =
+    KSU_LSM_HOOK_INIT(setprocattr, KSU_SELINUX_LSM_SYMBOL("setprocattr"), my_setprocattr, 0);
 
 /*
  * get the security ID of a set of credentials
@@ -479,7 +487,7 @@ call_orig:
 }
 
 static struct ksu_lsm_hook selinux_inode_setxattr_hook =
-    KSU_LSM_HOOK_INIT(inode_setxattr, "selinux_inode_setxattr", my_inode_setxattr, 0);
+    KSU_LSM_HOOK_INIT(inode_setxattr, KSU_SELINUX_LSM_SYMBOL("inode_setxattr"), my_inode_setxattr, 0);
 
 static int selinux_hide_init_setxattr()
 {
@@ -491,7 +499,8 @@ static int selinux_hide_init_setxattr()
 
     inode_doinit_with_dentry_fn = ksu_resolve_symbol_for_functable_hook("inode_doinit_with_dentry");
     // Set original before publishing callback to other CPUs
-    selinux_inode_setxattr_hook.original = ksu_resolve_symbol_for_functable_hook("selinux_inode_setxattr");
+    selinux_inode_setxattr_hook.original =
+        ksu_resolve_symbol_for_functable_hook(KSU_SELINUX_LSM_SYMBOL("inode_setxattr"));
     if (!inode_doinit_with_dentry_fn || !selinux_inode_setxattr_hook.original)
         return -ENOENT;
     return 0;

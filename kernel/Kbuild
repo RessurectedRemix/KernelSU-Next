@@ -37,6 +37,16 @@ kernelsu-objs += infra/seccomp_cache.o
 ifneq ($(shell grep -qs restart_before_recv $(srctree)/kernel/seccomp.c && echo y),)
 ccflags-y += -DKSU_SECCOMP_RESTART_BEFORE_RECV
 endif
+
+# Native SUSFS ports register handle_selinux_*() wrappers as the SELinux LSM
+# hooks. The runtime hooks must look for the handler the kernel registers.
+ifeq ($(CONFIG_KSU_SUSFS),y)
+ifneq ($(shell grep -Eqs 'LSM_HOOK_INIT\(setprocattr,[[:space:]]*handle_selinux_setprocattr\)' $(srctree)/security/selinux/hooks.c && \
+	grep -Eqs 'LSM_HOOK_INIT\(inode_setxattr,[[:space:]]*handle_selinux_inode_setxattr\)' $(srctree)/security/selinux/hooks.c && echo y),)
+ccflags-y += -DKSU_SUSFS_SELINUX_LSM_WRAPPERS
+endif
+endif
+
 kernelsu-objs += infra/su_mount_ns.o
 kernelsu-objs += infra/symbol_resolver.o
 
